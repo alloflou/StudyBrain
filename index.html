@@ -542,7 +542,7 @@ function vDecks(){
      return `<div class="rv" style="--c:${dcol(d)}"><span class="sub">${esc({qcm:'QCM',vf:'Vrai / faux',relier:'À relier',ordre:'À ordonner',trous:'Texte à trous'}[it.type]||it.type)}${it.src?' · section '+esc(it.src):''}${it.maj?' · '+esc(it.maj==='modif'?'modifiée':'nouvelle'):''}</span><b>${esc(label(it))}</b>${it.type==='qcm'?`<span class="sub">Leurres : ${esc((it.choix||[]).filter((c,j)=>j!==it.bonne).join(' · '))}</span>`:''}<span class="a">${answerText(it)}</span>${it.expl?`<span class="sub">${esc(it.expl)}</span>`:''}
       <div class="row"><button class="btn ok sm" data-ok="${key}">Valider</button><button class="btn alt sm" data-ed="${key}">Modifier</button><button class="btn alt sm" data-rmi="${key}">Supprimer</button></div></div>`}).join('')}</div>`}).join(''):'<p class="sub">Rien à valider. Les questions de la prochaine mise à jour (dimanche soir) apparaîtront ici.</p>'}</section>
   <div class="grid2" style="margin-top:16px"><section class="panel"><h2>Réglages</h2><div class="set" style="margin-top:12px"><label for="st-i">Intervalles après un sans-faute (jours)</label><input id="st-i" value="${esc(ints().join(', '))}" inputmode="numeric"><label for="st-h">Heure des rappels</label><input id="st-h" type="time" value="${esc(S.meta.h||'15:00')}"></div><div class="row" style="margin-top:12px"><button class="btn" id="st-ok">Enregistrer</button></div>
-   <h2 style="margin-top:20px">Sauvegarde</h2><p class="sub" id="bk-st">${esc(bkStatus())}</p>
+   <h2 style="margin-top:20px">Sauvegarde</h2>${db?'':`<p class="sub" id="bk-st">${esc(bkStatus())}</p>`}
    ${db?'':`<details${GH.c?'':' open'}><summary><b>${GH.c?'Modifier la sauvegarde automatique':'Régler la sauvegarde automatique (une seule fois)'}</b></summary><div class="set" style="margin-top:12px"><label for="bk-r">Dépôt privé</label><input id="bk-r" value="${esc((GH.c&&GH.c.repo)||'alloflou/StudyBrain-sauvegarde')}" autocapitalize="off" autocorrect="off"><label for="bk-t">Clé GitHub</label><input id="bk-t" type="password" placeholder="${GH.c?'déjà enregistrée':'github_pat_…'}" autocapitalize="off" autocorrect="off"></div>
    <div class="row" style="margin-top:12px"><button class="btn" id="bk-on">Activer</button>${GH.c?'<button class="btn alt" id="bk-get">Récupérer la sauvegarde en ligne</button>':''}</div></details>`}
    <p class="sub" style="margin-top:12px">Sauvegarde manuelle (fichier dans l'app Fichiers) :</p>
@@ -617,7 +617,7 @@ async function ics(){
 
 /* ---------- sigles ---------- */
 function sigHtml(it){
-  const G=S.sigles||{};const keys=Object.keys(G);if(!keys.length)return '';
+  const G=S.sigles||(S.sync&&S.sync.sigles)||{};const keys=Object.keys(G);if(!keys.length)return '';
   const t=[it.q,it.consigne,it.texte,...(it.choix||[]),...(it.etapes||[]),...(it.leurres||[]),...(it.paires||[]).flat()].filter(Boolean).join(' \n ').replace(/\{\{|\}\}|\|/g,' ');
   const seen=keys.filter(k=>new RegExp('(^|[^\\w/\\-À-ÿ])'+k.replace(/[/]/g,'\\/')+'(?![\\wÀ-ÿ])').test(t)).sort();
   if(!seen.length)return '';
