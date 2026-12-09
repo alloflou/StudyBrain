@@ -7,8 +7,9 @@
 <title>Révisions</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Révisions">
-<meta name="theme-color" content="#2b59c3">
+<meta name="theme-color" content="#FFD23F">
 <meta name="claude:search" content="Application de révision pour tablette : des parcours en quatre niveaux par fiche (QCM et vrai/faux, associations et textes à trous, remise en ordre, restitution écrite), un planning de répétition espacée en vue semaine et mois, le temps passé par matière, fascicule et thème, une file de questions à valider et un éditeur de cartes mentales colorées. Ressemble à une appli d'apprentissage gamifiée avec série de jours et points d'expérience.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -185,6 +186,7 @@ input.hole{width:9em;font-size:18px;min-height:0;border-width:0 0 3px}
 @media(max-width:700px){.week{grid-template-columns:minmax(0,1fr)}.day{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center}.dh{width:100%}.pl{width:auto}.mc{min-height:48px}}
 @media(max-width:520px){.pairs{gap:8px}.opt{font-size:15px;padding:12px}.mat{grid-template-columns:minmax(0,7em) minmax(0,1fr) 4em}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.sig{margin-top:18px;font-size:13px;line-height:1.5;color:var(--mute);border-top:1px dashed var(--line);padding-top:10px}.sig .kn{color:var(--red)}
 </style>
 </head>
 <body>
@@ -315,6 +317,7 @@ async function loadData(){
     S.decks[id]={...JSON.parse(JSON.stringify(inc)),items};base[id]=inc;ch++;
   }
   if(D.sync)for(const [k,v] of Object.entries(D.sync))S.sync[k]=v;
+  if(D.sigles)S.sigles=D.sigles;
   mirror();refresh();
   if(ch)toast('Paquets mis à jour');
 }
@@ -338,7 +341,7 @@ const GH={get c(){try{return JSON.parse(localStorage.getItem('revisions.gh')||'n
 const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,''))));
 async function ghReq(method,body){
   const c=GH.c;if(!c||!c.token||!c.repo)throw new Error('non réglée');
-  const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/progression.json`,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/progression.json`+(method==='GET'?'?t='+Date.now():''),{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(r.status===404&&method==='GET')return null;
   if(!r.ok)throw new Error('GitHub '+r.status);return r.json();
 }
@@ -348,8 +351,15 @@ async function autoBackup(){
   if(bkBusy||!GH.c||!navigator.onLine)return;bkBusy=true;
   try{
     const txt=JSON.stringify({app:'revisions',v:1,date:new Date().toISOString(),prog:S.prog,logs:S.logs,meta:S.meta,decks:S.decks,base:S.base||{}});
-    const cur=await ghReq('GET');
-    await ghReq('PUT',{message:'Sauvegarde '+new Date().toISOString().slice(0,16),content:b64e(txt),...(cur&&cur.sha?{sha:cur.sha}:{})});
+    let err=null;
+    for(let n=0;n<3;n++){
+      try{
+        const cur=await ghReq('GET');
+        const r=await ghReq('PUT',{message:'Sauvegarde '+new Date().toISOString().slice(0,16),content:b64e(txt),...(cur&&cur.sha?{sha:cur.sha}:{})});
+        err=null;break;
+      }catch(e){err=e;if(!/409|422/.test(String(e.message)))break;await new Promise(r=>setTimeout(r,2000*(n+1)))}
+    }
+    if(err)throw err;
     GH.c={...GH.c,last:new Date().toISOString(),err:''};
   }catch(e){if(GH.c)GH.c={...GH.c,err:String(e.message||e)}}
   bkBusy=false;const el=$('bk-st');if(el)el.textContent=bkStatus();
@@ -605,6 +615,16 @@ async function ics(){
   catch(er){toast(er&&er.code==='declined'?'Téléchargement annulé':'Téléchargement impossible ici ('+(er&&er.code||'erreur')+')')}
 }
 
+/* ---------- sigles ---------- */
+function sigHtml(it){
+  const G=S.sigles||{};const keys=Object.keys(G);if(!keys.length)return '';
+  const t=[it.q,it.consigne,it.texte,...(it.choix||[]),...(it.etapes||[]),...(it.leurres||[]),...(it.paires||[]).flat()].filter(Boolean).join(' \n ').replace(/\{\{|\}\}|\|/g,' ');
+  const seen=keys.filter(k=>new RegExp('(^|[^\\w/\\-À-ÿ])'+k.replace(/[/]/g,'\\/')+'(?![\\wÀ-ÿ])').test(t)).sort();
+  if(!seen.length)return '';
+  const red=seen.some(k=>!G[k].fiche);
+  return `<div class="sig"><b>Sigles</b> ${seen.map(k=>`<span${G[k].fiche?'':' class="kn"'}><b>${esc(k)}</b> : ${esc(G[k].def)}</span>`).join(' · ')}${red?'<br><span class="kn">En rouge : sens donné de mémoire par Claude, pas tiré de ta fiche.</span>':''}</div>`;
+}
+
 /* ---------- session ---------- */
 let Q=null;
 function start(list,title,deck,lv){
@@ -620,7 +640,7 @@ function step(){
   const u=Q.list[Q.i],it=u.it,d=deckById(u.d),c=dcol(d);
   Q.cur={u,ans:null};Q.qt=Date.now();
   const kind={qcm:'Choisis la bonne réponse',vf:'Vrai ou faux ?',relier:'Relie les éléments',ordre:'Remets dans l\'ordre',trous:u.mode==='ecrit'?'Écris les mots manquants':'Complète le texte'}[it.type];
-  let h=`<div class="q" style="--c:${c}"><div class="k">${esc(mnom(d))} · Niveau ${u.lv} · ${kind}</div>`;
+  let h=`<div class="q" style="--c:${c}"><div class="k">${esc(mnom(d))} · <b>${esc(d.titre)}</b> · Niveau ${u.lv} · ${kind}</div>`;
   if(it.type==='qcm'){const o=shuf(it.choix.map((t,i)=>({t,i})));Q.cur.o=o;h+=`<h3>${esc(it.q)}</h3><div class="opts">${o.map((x,j)=>`<button class="opt" data-j="${j}">${esc(x.t)}</button>`).join('')}</div>`}
   else if(it.type==='vf'){h+=`<h3>${esc(it.q)}</h3><div class="opts" style="grid-template-columns:1fr 1fr"><button class="opt" data-j="1">Vrai</button><button class="opt" data-j="0">Faux</button></div>`}
   else if(it.type==='relier'){const L=shuf(it.paires.map((p,i)=>i)),R=shuf(it.paires.map((p,i)=>i));Q.cur.L=L;Q.cur.R=R;Q.cur.links={};Q.cur.sel=null;h+=`<h3>${esc(it.consigne||'Relie les éléments')}</h3><div class="pairs" id="pairs"></div>`}
@@ -630,7 +650,7 @@ function step(){
     let n=0;h+=`<div class="txt">${parts.map((p,i)=>i%2?(u.mode==='ecrit'?`<input class="hole" data-h="${n++}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Trou ${n}">`:`<button class="hole" data-h="${n++}">&nbsp;</button>`):esc(p)).join('')}</div>`;
     if(u.mode!=='ecrit'){Q.cur.chips=shuf([...Q.cur.holes.map(a=>a[0]),...(it.leurres||[])]);h+=`<div class="pool" id="pool"></div>`}
   }
-  $('sb').innerHTML=h+'</div>';$('sb').scrollTop=0;
+  $('sb').innerHTML=h+sigHtml(it)+'</div>';$('sb').scrollTop=0;
   drawParts();foot();
 }
 function drawParts(){
