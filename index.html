@@ -619,7 +619,7 @@ async function ics(){
 function sigHtml(it){
   const G=S.sigles||(S.sync&&S.sync.sigles)||{};const keys=Object.keys(G);if(!keys.length)return '';
   const t=[it.q,it.consigne,it.texte,...(it.choix||[]),...(it.etapes||[]),...(it.leurres||[]),...(it.paires||[]).flat()].filter(Boolean).join(' \n ').replace(/\{\{|\}\}|\|/g,' ');
-  const seen=keys.filter(k=>new RegExp('(^|[^\\w/\\-À-ÿ])'+k.replace(/[/]/g,'\\/')+'(?![\\wÀ-ÿ])').test(t)).sort();
+  const seen=keys.filter(k=>new RegExp('(^|[^\\w/\\-À-ÿ])'+k.replace(/[/]/g,'\\/')+'(?![\\wÀ-ÿ²])').test(t)).sort();
   if(!seen.length)return '';
   const red=seen.some(k=>!G[k].fiche);
   return `<div class="sig"><b>Sigles</b> ${seen.map(k=>`<span${G[k].fiche?'':' class="kn"'}><b>${esc(k)}</b> : ${esc(G[k].def)}</span>`).join(' · ')}${red?'<br><span class="kn">En rouge : sens donné de mémoire par Claude, pas tiré de ta fiche.</span>':''}</div>`;
