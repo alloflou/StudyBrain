@@ -268,7 +268,7 @@ function store(c,id,v){
 }
 const pend={},busy={},tmr={};
 function put(c,id,data,delay=0){
-  store(c,id,data);mirror();const k=c+'/'+id;pend[k]=data;
+  store(c,id,data);mirror();const k=c+'/'+id;pend[k]=data;if(!db)try{bkSoon()}catch(e){}
   clearTimeout(tmr[k]);tmr[k]=setTimeout(()=>flush(k),delay);
 }
 async function flush(k){
@@ -305,11 +305,11 @@ async function loadData(){
     const b=base[id],loc=S.decks[id];
     if(b&&same(b,inc))continue;
     if(!loc){if(!b){S.decks[id]=JSON.parse(JSON.stringify(inc));ch++}base[id]=inc;continue}
-    const bi={},li={};(b?b.items:[]).forEach(x=>bi[x.id]=x);loc.items.forEach(x=>li[x.id]=x);
+    const K=(x,i)=>x.id||'i'+i,bi={},li={};(b?b.items:[]).forEach((x,i)=>bi[K(x,i)]=x);loc.items.forEach((x,i)=>li[K(x,i)]=x);
     const items=[];
-    for(const it of inc.items){
-      const old=bi[it.id];
-      if(old&&same(old,it)){if(li[it.id])items.push(li[it.id])}
+    for(const [i,it] of inc.items.entries()){
+      const old=bi[K(it,i)];
+      if(old&&same(old,it)){if(li[K(it,i)])items.push(li[K(it,i)])}
       else items.push(JSON.parse(JSON.stringify(it)));
     }
     S.decks[id]={...JSON.parse(JSON.stringify(inc)),items};base[id]=inc;ch++;
@@ -332,19 +332,48 @@ async function exportProg(){
   if(dl){try{await dl.save({filename:name,data:txt});toast('Progression exportée');return}catch(e){}}
   saveFile(name,txt,'application/json');toast('Progression exportée : garde le fichier dans Fichiers');
 }
+/* sauvegarde automatique dans un dépôt GitHub privé (réglée une seule fois) */
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+const GH={get c(){try{return JSON.parse(localStorage.getItem('revisions.gh')||'null')}catch(e){return null}},set c(v){localStorage.setItem('revisions.gh',JSON.stringify(v))}};
+const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,''))));
+async function ghReq(method,body){
+  const c=GH.c;if(!c||!c.token||!c.repo)throw new Error('non réglée');
+  const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/progression.json`,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status===404&&method==='GET')return null;
+  if(!r.ok)throw new Error('GitHub '+r.status);return r.json();
+}
+let bkT=null,bkBusy=false;
+function bkSoon(){if(!GH.c)return;clearTimeout(bkT);bkT=setTimeout(autoBackup,15000)}
+async function autoBackup(){
+  if(bkBusy||!GH.c||!navigator.onLine)return;bkBusy=true;
+  try{
+    const txt=JSON.stringify({app:'revisions',v:1,date:new Date().toISOString(),prog:S.prog,logs:S.logs,meta:S.meta,decks:S.decks,base:S.base||{}});
+    const cur=await ghReq('GET');
+    await ghReq('PUT',{message:'Sauvegarde '+new Date().toISOString().slice(0,16),content:b64e(txt),...(cur&&cur.sha?{sha:cur.sha}:{})});
+    GH.c={...GH.c,last:new Date().toISOString(),err:''};
+  }catch(e){if(GH.c)GH.c={...GH.c,err:String(e.message||e)}}
+  bkBusy=false;const el=$('bk-st');if(el)el.textContent=bkStatus();
+}
+function bkStatus(){const c=GH.c;if(!c)return 'Sauvegarde automatique non réglée.';return c.err?'Dernière tentative échouée ('+c.err+') : nouvel essai à la prochaine révision.':c.last?'Sauvegarde automatique : dernière copie le '+c.last.slice(0,10)+' à '+new Date(c.last).toTimeString().slice(0,5)+'.':'Sauvegarde automatique réglée : première copie à la prochaine révision.'}
+async function restoreOnline(ask=true){
+  try{const cur=await ghReq('GET');if(!cur){toast('Aucune sauvegarde en ligne pour l\'instant');return}
+    const v=JSON.parse(b64d(cur.content));applyBackup(v,ask)}catch(e){toast('Récupération impossible : '+(e.message||e))}
+}
+window.addEventListener('online',()=>bkSoon());
+setTimeout(()=>{const c=GH.c;if(c&&(!c.last||Date.now()-new Date(c.last)>864e5))autoBackup()},5000);
+function applyBackup(v,ask=true){
+  if(!v||v.app!=='revisions'){toast('Ce fichier n\'est pas une sauvegarde de l\'appli');return}
+  if(ask&&!confirm('Remplacer la progression de cet appareil par la sauvegarde du '+String(v.date||'').slice(0,10)+' ?'))return;
+  for(const [id,p] of Object.entries(v.prog||{}))put('progress',id,p);
+  for(const [id,p] of Object.entries(v.logs||{}))put('progress',id,p);
+  if(v.meta)put('progress','_meta',v.meta);
+  for(const [id,d] of Object.entries(v.decks||{}))put('decks',id,d);
+  if(v.base)S.base=Object.assign(S.base||{},v.base);
+  mirror();toast('Progression récupérée');render();
+}
 function importProg(file){
   const r=new FileReader();
-  r.onload=()=>{
-    let v;try{v=JSON.parse(r.result)}catch(e){toast('Fichier illisible');return}
-    if(!v||v.app!=='revisions'){toast('Ce fichier n\'est pas une sauvegarde de l\'appli');return}
-    if(!confirm('Remplacer la progression de cet appareil par celle du fichier du '+String(v.date||'').slice(0,10)+' ?'))return;
-    for(const [id,p] of Object.entries(v.prog||{}))put('progress',id,p);
-    for(const [id,p] of Object.entries(v.logs||{}))put('progress',id,p);
-    if(v.meta)put('progress','_meta',v.meta);
-    for(const [id,d] of Object.entries(v.decks||{}))put('decks',id,d);
-    if(v.base)S.base=Object.assign(S.base||{},v.base);
-    mirror();toast('Progression importée');render();
-  };
+  r.onload=()=>{let v;try{v=JSON.parse(r.result)}catch(e){toast('Fichier illisible');return}applyBackup(v)};
   r.readAsText(file);
 }
 
@@ -503,7 +532,10 @@ function vDecks(){
      return `<div class="rv" style="--c:${dcol(d)}"><span class="sub">${esc({qcm:'QCM',vf:'Vrai / faux',relier:'À relier',ordre:'À ordonner',trous:'Texte à trous'}[it.type]||it.type)}${it.src?' · section '+esc(it.src):''}${it.maj?' · '+esc(it.maj==='modif'?'modifiée':'nouvelle'):''}</span><b>${esc(label(it))}</b>${it.type==='qcm'?`<span class="sub">Leurres : ${esc((it.choix||[]).filter((c,j)=>j!==it.bonne).join(' · '))}</span>`:''}<span class="a">${answerText(it)}</span>${it.expl?`<span class="sub">${esc(it.expl)}</span>`:''}
       <div class="row"><button class="btn ok sm" data-ok="${key}">Valider</button><button class="btn alt sm" data-ed="${key}">Modifier</button><button class="btn alt sm" data-rmi="${key}">Supprimer</button></div></div>`}).join('')}</div>`}).join(''):'<p class="sub">Rien à valider. Les questions de la prochaine mise à jour (dimanche soir) apparaîtront ici.</p>'}</section>
   <div class="grid2" style="margin-top:16px"><section class="panel"><h2>Réglages</h2><div class="set" style="margin-top:12px"><label for="st-i">Intervalles après un sans-faute (jours)</label><input id="st-i" value="${esc(ints().join(', '))}" inputmode="numeric"><label for="st-h">Heure des rappels</label><input id="st-h" type="time" value="${esc(S.meta.h||'15:00')}"></div><div class="row" style="margin-top:12px"><button class="btn" id="st-ok">Enregistrer</button></div>
-   <h2 style="margin-top:20px">Sauvegarde</h2><p class="sub">Ta progression est gardée sur cet appareil. Exporte-la régulièrement (le fichier va dans l'app Fichiers), et importe-la pour la récupérer sur un autre appareil ou après avoir effacé Safari.</p>
+   <h2 style="margin-top:20px">Sauvegarde</h2><p class="sub" id="bk-st">${esc(bkStatus())}</p>
+   ${db?'':`<details${GH.c?'':' open'}><summary><b>${GH.c?'Modifier la sauvegarde automatique':'Régler la sauvegarde automatique (une seule fois)'}</b></summary><div class="set" style="margin-top:12px"><label for="bk-r">Dépôt privé</label><input id="bk-r" value="${esc((GH.c&&GH.c.repo)||'alloflou/StudyBrain-sauvegarde')}" autocapitalize="off" autocorrect="off"><label for="bk-t">Clé GitHub</label><input id="bk-t" type="password" placeholder="${GH.c?'déjà enregistrée':'github_pat_…'}" autocapitalize="off" autocorrect="off"></div>
+   <div class="row" style="margin-top:12px"><button class="btn" id="bk-on">Activer</button>${GH.c?'<button class="btn alt" id="bk-get">Récupérer la sauvegarde en ligne</button>':''}</div></details>`}
+   <p class="sub" style="margin-top:12px">Sauvegarde manuelle (fichier dans l'app Fichiers) :</p>
    <div class="row" style="margin-top:12px"><button class="btn alt" id="bk-ex">Exporter ma progression</button><button class="btn alt" id="bk-im">Importer une sauvegarde</button><input type="file" id="bk-f" accept=".json,application/json" hidden></div></section>
    <section class="panel"><h2>Importer un paquet</h2><p class="sub">Colle le JSON d'un paquet (ou d'une liste de paquets). Les questions avec <code>"valide": false</code> passent par la file ci-dessus.</p>
    <textarea id="imp" spellcheck="false" aria-label="JSON du paquet" placeholder='{"titre":"…","matiere":"dadmin","items":[…]}' style="min-height:120px"></textarea>
@@ -511,7 +543,14 @@ function vDecks(){
   <section class="panel" style="margin-top:16px"><details><summary><b>Mes paquets (${own.length})</b></summary><div class="lst">${own.length?own.map(d=>`<div><span><b>${esc(d.titre)}</b><br><span class="sub">${esc(mnom(d))}${d.fascicule?' · '+esc(d.fascicule):''} · ${(d.items||[]).length} exercices</span></span><span class="row"><button class="btn alt sm" data-cp="${esc(d.id)}">Copier le JSON</button><button class="btn alt sm" data-rm="${esc(d.id)}">Supprimer</button></span></div>`).join(''):'<p class="sub">Aucun paquet pour l\'instant : les deux exemples sont affichés en attendant.</p>'}</div></details></section>
   <p class="warn" style="margin-top:16px">Les paquets d'exemple ont été rédigés de mémoire par Claude, sans source : ils disparaissent dès que tes fiches arrivent.</p>`+saveNote();
   $('cp-tpl').onclick=()=>copy(JSON.stringify(TPL,null,2));
-  $('bk-ex').onclick=exportProg;$('bk-im').onclick=()=>$('bk-f').click();$('bk-f').onchange=e=>{const f=e.target.files[0];if(f)importProg(f);e.target.value=''};
+  $('bk-ex').onclick=exportProg;
+  if($('bk-on'))$('bk-on').onclick=async()=>{const repo=$('bk-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),t=$('bk-t').value.trim()||(GH.c&&GH.c.token);
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!t){toast('Indique le dépôt (nom/dépôt) et la clé');return}
+    GH.c={repo,token:t,last:'',err:''};
+    try{const cur=await ghReq('GET');toast('Sauvegarde automatique activée');
+      if(cur&&!Object.keys(S.prog).length){await restoreOnline(true)}else await autoBackup();render()}
+    catch(e){localStorage.removeItem('revisions.gh');toast('Accès refusé ('+(e.message||e)+') : vérifie le nom du dépôt et la clé')}};
+  if($('bk-get'))$('bk-get').onclick=()=>restoreOnline(true);$('bk-im').onclick=()=>$('bk-f').click();$('bk-f').onchange=e=>{const f=e.target.files[0];if(f)importProg(f);e.target.value=''};
   $('st-ok').onclick=()=>{const I=$('st-i').value.split(/[^0-9]+/).map(Number).filter(n=>n>0&&n<366);if(!I.length){toast('Indique au moins un intervalle');return}put('progress','_meta',{...S.meta,ints:I,h:$('st-h').value||'15:00'});toast('Réglages enregistrés')};
   $('do-imp').onclick=()=>{
     let v;try{v=JSON.parse($('imp').value)}catch(e){toast('JSON illisible : '+e.message);return}
