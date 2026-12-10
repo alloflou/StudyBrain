@@ -260,16 +260,16 @@ function czLists(dk){
   const m=/([0-9a-f]{32})/.exec((dk.notion||'').replace(/-/g,''));if(!m)return null;
   const src=S.sync&&S.sync['couleurs-'+m[1]];if(!src)return null;
   const c=czCache[dk.id];if(c&&c.src===src)return c;
-  const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim();if(s.length<2)continue;const k=czk(s);(seen[k]=seen[k]||new Set()).add(t)}
-  const ok=Object.entries(seen).filter(([k,v])=>v.size===1).map(([k,v])=>[k,[...v][0]]).sort((a,b)=>b[0].length-a[0].length);
+  const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim().normalize('NFC');if(s.length<2||/^\d{1,2}$/.test(s))continue;const cs=(s.match(/\p{Lu}/gu)||[]).length>=2,k=(cs?'1':'0')+(cs?s:czk(s));(seen[k]=seen[k]||new Set()).add(t)}
+  const ok=Object.entries(seen).filter(([k,v])=>v.size===1).map(([k,v])=>[k.slice(1),[...v][0],k[0]==='1']).sort((a,b)=>b[0].length-a[0].length);
   return czCache[dk.id]={src,ok,wm:new WeakMap()};
 }
 function czMark(text,ok){
   if(typeof text!=='string'||!text||/\{[dajn]:/.test(text))return[text,0];
   const t=text.normalize('NFC'),tk=czk(t);if(tk.length!==t.length)return[text,0];
   const used=new Uint8Array(t.length),hits=[];
-  for(const[ph,c]of ok){let s=0,i;
-    while((i=tk.indexOf(ph,s))>=0){const j=i+ph.length;s=i+1;
+  for(const[ph,c,cs]of ok){let s=0,i;const src=cs?t:tk;
+    while((i=src.indexOf(ph,s))>=0){const j=i+ph.length;s=i+1;
       if(i>0&&CZ_AN.test(tk[i-1])||j<tk.length&&CZ_AN.test(tk[j]))continue;
       let busy=0;for(let x=i;x<j;x++)if(used[x]){busy=1;break}if(busy)continue;
       if(c==='d'&&/^\d{4}$/.test(ph)){const seg=tk.slice(0,i).split(/[,;:.()«»\[\]]/).pop();if(CZ_LEG.test(seg)||CZ_MOIS.test(tk.slice(0,i))||/(n°\s*|[-/]\d*)$/u.test(tk.slice(0,i))||/^[-/]\d/.test(tk.slice(j)))continue}
