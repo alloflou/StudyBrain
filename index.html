@@ -254,13 +254,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const rx=s=>esc(s).replace(/\{([dajn]):([^{}]+?)\}/g,'<b class="cd cd-$1">$2</b>');
 /* ---------- code couleur des fiches : listes « couleurs-<page> » de la collection sync (jamais dans les réponses proposées) ---------- */
 const CZ_LEG=/(^|[^\p{L}\p{N}])(loi|lois|décret|décrets|arrêté|circulaire|ordonnance|traité|charte|convention|accord|accords|résolution|ce|art\.|article|directive|règlement|protocole|pacte|acte)(?![\p{L}\p{N}])/u,CZ_MOIS=/(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\s*$/u,CZ_AN=/[\p{L}\p{N}]/u;
+const CZ_GEN=/^(accords?|décrets?|lois?|traités?|conventions?|articles?|résolutions?|protocoles?|pactes?|arrêtés?|circulaires?|ordonnances?|directives?|règlements?)$/iu;
 const czk=s=>String(s).normalize('NFC').toLowerCase().replace(/’/g,"'");
 const czCache={};
 function czLists(dk){
   const m=/([0-9a-f]{32})/.exec((dk.notion||'').replace(/-/g,''));if(!m)return null;
   const src=S.sync&&S.sync['couleurs-'+m[1]];if(!src)return null;
   const c=czCache[dk.id];if(c&&c.src===src)return c;
-  const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim().normalize('NFC');if(s.length<2||/^\d{1,2}$/.test(s))continue;const cs=(s.match(/\p{Lu}/gu)||[]).length>=2,k=(cs?'1':'0')+(cs?s:czk(s));(seen[k]=seen[k]||new Set()).add(t)}
+  const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim().normalize('NFC');if(s.length<2||/^\d{1,2}$/.test(s)||t==='j'&&CZ_GEN.test(s))continue;const cs=(s.match(/\p{Lu}/gu)||[]).length>=2,k=(cs?'1':'0')+(cs?s:czk(s));(seen[k]=seen[k]||new Set()).add(t)}
   const ok=Object.entries(seen).filter(([k,v])=>v.size===1).map(([k,v])=>[k.slice(1),[...v][0],k[0]==='1']).sort((a,b)=>b[0].length-a[0].length);
   return czCache[dk.id]={src,ok,wm:new WeakMap()};
 }
