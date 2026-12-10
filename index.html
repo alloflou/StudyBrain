@@ -262,7 +262,8 @@ function czLists(dk){
   const src=S.sync&&S.sync['couleurs-'+m[1]];if(!src)return null;
   const c=czCache[dk.id];if(c&&c.src===src)return c;
   const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim().normalize('NFC');if(s.length<2||/^\d{1,2}$/.test(s)||t==='j'&&CZ_GEN.test(s))continue;const cs=(s.match(/\p{Lu}/gu)||[]).length>=2,k=(cs?'1':'0')+(cs?s:czk(s));(seen[k]=seen[k]||new Set()).add(t)}
-  const ok=Object.entries(seen).filter(([k,v])=>v.size===1).map(([k,v])=>[k.slice(1),[...v][0],k[0]==='1']).sort((a,b)=>b[0].length-a[0].length);
+  const cf={};for(const[k,v]of Object.entries(seen)){const f=czk(k.slice(1));cf[f]=cf[f]||new Set();v.forEach(x=>cf[f].add(x))}
+  const ok=Object.entries(seen).filter(([k,v])=>cf[czk(k.slice(1))].size===1).map(([k,v])=>[k.slice(1),[...v][0],k[0]==='1']).sort((a,b)=>b[0].length-a[0].length);
   return czCache[dk.id]={src,ok,wm:new WeakMap()};
 }
 function czMark(text,ok){
