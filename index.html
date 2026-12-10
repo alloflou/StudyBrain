@@ -215,7 +215,7 @@ input.hole{width:9em;font-size:18px;min-height:0;border-width:0 0 3px}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}
 .lg span{display:flex;align-items:center;gap:6px}.lg i{width:14px;height:4px;border-radius:2px;background:var(--c)}
 .sig{margin-top:18px;font-size:13px;line-height:1.5;color:var(--mute);border-top:1px dashed var(--line);padding-top:10px}.sig .kn{color:var(--red)}
-.cd{font-weight:600}.cd-d{color:var(--code-date)}.cd-a{color:var(--code-acteur)}.cd-j{color:var(--code-juridique)}.cd-n{color:var(--code-notion)}
+.cd{font-weight:600}.cd-d{color:var(--code-date)}.cd-a{color:var(--code-acteur)}.cd-j{color:var(--code-juridique)}.cd-n{color:var(--code-notion)}.opt .cd{color:inherit;font-weight:inherit}
 .deck .lvbox .exl,.deck .lots{background:var(--soft)}
 </style>
 </head>
@@ -252,7 +252,7 @@ const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','o
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rx=s=>esc(s).replace(/\{([dajn]):([^{}]+?)\}/g,'<b class="cd cd-$1">$2</b>');
-/* ---------- code couleur des fiches : listes « couleurs-<page> » de la collection sync ---------- */
+/* ---------- code couleur des fiches : listes « couleurs-<page> » de la collection sync (jamais dans les réponses proposées) ---------- */
 const CZ_LEG=/(^|[^\p{L}\p{N}])(loi|lois|décret|décrets|arrêté|circulaire|ordonnance|traité|charte|convention|accord|accords|résolution|ce|art\.|article|directive|règlement|protocole|pacte|acte)(?![\p{L}\p{N}])/u,CZ_MOIS=/(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\s*$/u,CZ_AN=/[\p{L}\p{N}]/u;
 const czk=s=>String(s).normalize('NFC').toLowerCase().replace(/’/g,"'");
 const czCache={};
@@ -280,11 +280,7 @@ function czMark(text,ok){
 }
 function czItem(it,ok){
   const o=JSON.parse(JSON.stringify(it)),f=v=>czMark(v,ok)[0];
-  const col=l=>{const r=l.map(x=>czMark(x,ok));return r.every(x=>x[1])?r.map(x=>x[0]):l};
   for(const k of['q','consigne','expl'])if(typeof o[k]==='string')o[k]=f(o[k]);
-  if(Array.isArray(o.choix))o.choix=col(o.choix);
-  if(Array.isArray(o.etapes))o.etapes=o.etapes.map(f);
-  if(Array.isArray(o.paires)){const L=col(o.paires.map(p=>p[0])),R=col(o.paires.map(p=>p[1]));o.paires=L.map((a,i)=>[a,R[i]])}
   if(o.type==='trous'&&typeof o.texte==='string')o.texte=o.texte.split(/(\{\{.+?\}\})/).map((p,i)=>i%2?p:f(p)).join('');
   return o;
 }
