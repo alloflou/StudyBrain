@@ -190,10 +190,20 @@ input.hole{width:9em;font-size:18px;min-height:0;border-width:0 0 3px}
 .lvbox{background:var(--bg);border-radius:14px;padding:14px;margin-top:6px;display:flex;flex-direction:column;gap:10px}
 .lvbox .kp{display:flex;flex-wrap:wrap;gap:6px}
 .lvbox .kp span{background:var(--soft);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:500}
-.exl{max-height:340px;overflow-y:auto;border-top:1px solid var(--line)}
+.exl{border-top:1px solid var(--line)}
+.lots{border-top:1px solid var(--line)}
+.lot{border-bottom:1px solid var(--line)}
+.lot>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:12px 2px;min-height:48px}
+.lot>summary::-webkit-details-marker{display:none}
+.lot>summary::before{content:'›';grid-row:1;font-size:20px;color:var(--mute);transition:transform .15s;display:none}
+.lot[open]>summary{font-weight:600}
+.lst_{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.lot .lst_ i{width:14px;height:14px;font-size:0;margin:0}
+.lot .exl{margin-bottom:8px}
+@media(max-width:600px){.lot>summary{grid-template-columns:1fr;gap:6px}.lst_{grid-row:3;justify-content:flex-start}}
 .exl button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 2px;font-size:14px;line-height:1.35;min-height:44px}
-.exl i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:#fff;background:var(--line);margin-top:1px}
-.exl i.g{background:var(--ok)}.exl i.m{background:#e8a317}.exl i.r{background:var(--ko)}.exl i.n{background:none;box-shadow:inset 0 0 0 2px var(--line);color:var(--mute)}
+.exl i,.lst_ i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:#fff;background:var(--line);margin-top:1px}
+.exl i.g,.lst_ i.g{background:var(--ok)}.exl i.m,.lst_ i.m{background:#e8a317}.exl i.r,.lst_ i.r{background:var(--ko)}.exl i.n,.lst_ i.n{background:none;box-shadow:inset 0 0 0 2px var(--line);color:var(--mute)}
 .exl small{display:block;color:var(--mute);font-size:12px}
 .day[data-day]{cursor:pointer}.day.sel{background:color-mix(in srgb,var(--blue) 10%,var(--bg))}
 .wk{margin-top:14px;background:var(--bg);border-radius:14px;padding:14px}
@@ -666,6 +676,7 @@ main.addEventListener('click',async e=>{
   if(b&&b.dataset.rm){const d=S.decks[b.dataset.rm];if(await ask(`Supprimer le paquet « ${d.titre} » ? La progression associée sera aussi effacée.`)){del('decks',d.id);if(S.prog[d.id])put('progress',d.id,{items:{}});render()}return}
   if(b&&b.dataset.lvx!==undefined){openLv=null;render();return}
   if(b&&b.dataset.go){const[id,l,m]=b.dataset.go.split('|');launch(deckById(id),+l,m);return}
+  if(b&&b.dataset.lot){const[id,l,n]=b.dataset.lot.split('|'),d=deckById(id),lu=d&&units(d).filter(x=>x.lv===+l).slice(+n*10,+n*10+10);if(lu&&lu.length)start(lu,d.titre+' · lot '+(+n+1),d.id,+l);return}
   if(b&&b.dataset.one){const[id,l,i]=b.dataset.one.split('|'),d=deckById(id),u=d&&units(d).filter(x=>x.lv===+l)[+i];if(u)start([u],d.titre);return}
   if(b&&b.dataset.tri){tri=b.dataset.tri;localStorage.setItem('revisions.tri',tri);render();return}
   const s=e.target.closest('.stn');if(s&&!s.disabled){if(s.classList.contains('lock'))toast('Conseil : maîtrise d\'abord le niveau précédent (50 %)');const o={d:s.dataset.d,l:+s.dataset.l};openLv=openLv&&openLv.d===o.d&&openLv.l===o.l?null:o;render();
@@ -686,8 +697,11 @@ function lvPanel(d,l){
   return `<div class="lvbox"><div class="row" style="justify-content:space-between"><b>Niveau ${l} · ${esc(LV[l-1][0])}</b><button class="btn alt sm" data-lvx>Fermer</button></div>
   <div class="kp"><span>${us.length} exercices : ${Object.entries(byT).map(([t,n])=>n+' '+t).join(', ')}</span><span>${seen.length}/${us.length} faits</span><span style="color:var(--ok)">${g} justes du 1er coup</span>${m?`<span>${m} justes au 2e essai</span>`:''}${r?`<span style="color:var(--ko)">${r} ratés</span>`:''}${du?`<span>${du} à revoir</span>`:''}<span>${mastery(us)??0} % · ${xpT} XP au total</span>${nx?`<span>prochaine série : ${JOURS[(nx.getDay()+6)%7]} ${nx.getDate()} ${MC[nx.getMonth()]}</span>`:''}</div>
   <div class="row"><button class="btn sm" data-go="${esc(d.id)}|${l}|serie">Série de ${Math.min(10,us.length)}${seen.length<us.length?' (d\'abord les non faits)':''}</button><button class="btn alt sm" data-go="${esc(d.id)}|${l}|tout">Tout le niveau (${us.length})</button>${r+m?`<button class="btn alt sm" data-go="${esc(d.id)}|${l}|rates">Revoir les erreurs (${r+m})</button>`:''}</div>
-  <div class="exl">${us.map((u,i)=>`<button data-one="${esc(d.id)}|${l}|${i}">${ic(u)}<span>${esc(label(u.it))}<small>${u.mode==='ecrit'?'à écrire':esc(TY[u.it.type])} · ${xpOf(u)} XP${rec(u)?` · ${rec(u).ok} réussite${rec(u).ok>1?'s':''}, ${rec(u).ko} erreur${rec(u).ko>1?'s':''}${due(u)?' · à revoir':''}`:' · jamais fait'}</small></span></button>`).join('')}</div>
-  <p class="sub" style="margin:0">✓ juste du premier coup · ~ juste au second essai · ✗ raté · – jamais fait. Le pourcentage compte 100 % pour un exercice juste du premier coup, 50 % au second essai. Touche un exercice pour le faire seul.</p></div>`;
+  <div class="lots">${[...Array(Math.ceil(us.length/10))].map((_,n)=>{const lu=us.slice(n*10,n*10+10),fa=lu.filter(rec).length,ok=lu.filter(u=>score(u)===1).length,dl=lu.filter(due).length;
+    return `<details class="lot"><summary><span><b>Lot ${n+1}</b> <span class="sub">· exercices ${n*10+1} à ${n*10+lu.length}</span></span><span class="lst_">${lu.map(ic).join('')}</span><span class="sub">${fa}/${lu.length} faits · ${mastery(lu)??0} %${dl?' · '+dl+' à revoir':''}</span></summary>
+    <button class="btn sm" data-lot="${esc(d.id)}|${l}|${n}" style="margin:8px 0">Faire ce lot (${lu.length})</button>
+    <div class="exl">${lu.map((u,j)=>{const i=n*10+j;return `<button data-one="${esc(d.id)}|${l}|${i}">${ic(u)}<span>${i+1}. ${esc(label(u.it))}<small>${u.mode==='ecrit'?'à écrire':esc(TY[u.it.type])} · ${xpOf(u)} XP${rec(u)?` · ${rec(u).ok} réussite${rec(u).ok>1?'s':''}, ${rec(u).ko} erreur${rec(u).ko>1?'s':''}${due(u)?' · à revoir':''}`:' · jamais fait'}</small></span></button>`}).join('')}</div></details>`}).join('')}</div>
+  <p class="sub" style="margin:0">✓ juste du premier coup · ~ juste au second essai · ✗ raté · – jamais fait. Le pourcentage compte 100 % pour un exercice juste du premier coup, 50 % au second essai. Touche un lot pour voir ses questions, puis « Faire ce lot » ou un exercice pour le faire seul.</p></div>`;
 }
 
 /* --- calendar reminders (.ics) --- */
