@@ -252,6 +252,46 @@ const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','o
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rx=s=>esc(s).replace(/\{([dajn]):([^{}]+?)\}/g,'<b class="cd cd-$1">$2</b>');
+/* ---------- code couleur des fiches : listes « couleurs-<page> » de la collection sync ---------- */
+const CZ_LEG=/(^|[^\p{L}\p{N}])(loi|lois|décret|décrets|arrêté|circulaire|ordonnance|traité|charte|convention|accord|accords|résolution|ce|art\.|article|directive|règlement|protocole|pacte|acte)(?![\p{L}\p{N}])/u,CZ_MOIS=/(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\s*$/u,CZ_AN=/[\p{L}\p{N}]/u;
+const czk=s=>String(s).normalize('NFC').toLowerCase().replace(/’/g,"'");
+const czCache={};
+function czLists(dk){
+  const m=/([0-9a-f]{32})/.exec((dk.notion||'').replace(/-/g,''));if(!m)return null;
+  const src=S.sync&&S.sync['couleurs-'+m[1]];if(!src)return null;
+  const c=czCache[dk.id];if(c&&c.src===src)return c;
+  const seen={};for(const t of['d','a','j','n'])for(const p of src[t]||[]){const s=String(p).trim();if(s.length<2)continue;const k=czk(s);(seen[k]=seen[k]||new Set()).add(t)}
+  const ok=Object.entries(seen).filter(([k,v])=>v.size===1).map(([k,v])=>[k,[...v][0]]).sort((a,b)=>b[0].length-a[0].length);
+  return czCache[dk.id]={src,ok,wm:new WeakMap()};
+}
+function czMark(text,ok){
+  if(typeof text!=='string'||!text||/\{[dajn]:/.test(text))return[text,0];
+  const t=text.normalize('NFC'),tk=czk(t);if(tk.length!==t.length)return[text,0];
+  const used=new Uint8Array(t.length),hits=[];
+  for(const[ph,c]of ok){let s=0,i;
+    while((i=tk.indexOf(ph,s))>=0){const j=i+ph.length;s=i+1;
+      if(i>0&&CZ_AN.test(tk[i-1])||j<tk.length&&CZ_AN.test(tk[j]))continue;
+      let busy=0;for(let x=i;x<j;x++)if(used[x]){busy=1;break}if(busy)continue;
+      if(c==='d'&&/^\d{4}$/.test(ph)){const seg=tk.slice(0,i).split(/[,;:.()«»\[\]]/).pop();if(CZ_LEG.test(seg)||CZ_MOIS.test(tk.slice(0,i))||/(n°\s*|[-/]\d*)$/u.test(tk.slice(0,i))||/^[-/]\d/.test(tk.slice(j)))continue}
+      used.fill(1,i,j);hits.push([i,j,c])}}
+  if(!hits.length)return[text,0];
+  let out=t;for(const[i,j,c]of hits.sort((a,b)=>b[0]-a[0]))out=out.slice(0,i)+'{'+c+':'+out.slice(i,j)+'}'+out.slice(j);
+  return[out,hits.length];
+}
+function czItem(it,ok){
+  const o=JSON.parse(JSON.stringify(it)),f=v=>czMark(v,ok)[0];
+  const col=l=>{const r=l.map(x=>czMark(x,ok));return r.every(x=>x[1])?r.map(x=>x[0]):l};
+  for(const k of['q','consigne','expl'])if(typeof o[k]==='string')o[k]=f(o[k]);
+  if(Array.isArray(o.choix))o.choix=col(o.choix);
+  if(Array.isArray(o.etapes))o.etapes=o.etapes.map(f);
+  if(Array.isArray(o.paires)){const L=col(o.paires.map(p=>p[0])),R=col(o.paires.map(p=>p[1]));o.paires=L.map((a,i)=>[a,R[i]])}
+  if(o.type==='trous'&&typeof o.texte==='string')o.texte=o.texte.split(/(\{\{.+?\}\})/).map((p,i)=>i%2?p:f(p)).join('');
+  return o;
+}
+function cz(dk,it){
+  const c=czLists(dk);if(!c||!c.ok.length)return it;
+  let r=c.wm.get(it);if(!r){try{r=czItem(it,c.ok)}catch(e){r=it}c.wm.set(it,r)}return r;
+}
 const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -424,8 +464,8 @@ const deckById=id=>S.decks[id]||DEMO.find(d=>d.id===id);
 const ok=it=>it&&it.valide!==false;
 function units(dk){
   const out=[];
-  dk.items.forEach((it,i)=>{
-    if(!ok(it))return;
+  dk.items.forEach((it0,i)=>{
+    if(!ok(it0))return;const it=cz(dk,it0);
     const k=String(it.id||'i'+i),lv=Math.min(4,Math.max(1,+it.niveau||DEF[it.type]||1));
     if(it.type==='trous'&&lv>=4)out.push({d:dk.id,k,it,lv:4,mode:'ecrit'});
     else{out.push({d:dk.id,k,it,lv,mode:'std'});if(it.type==='trous')out.push({d:dk.id,k:k+':ecrit',it,lv:4,mode:'ecrit'})}
