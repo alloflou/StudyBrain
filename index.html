@@ -69,6 +69,9 @@ h3{font-size:18px;margin:24px 0 10px}
 .stn span{font-size:13px;font-weight:600;line-height:1.2}
 .stn small{font-size:13px;color:var(--mute)}
 .stn small.due{color:var(--ko);font-weight:600}
+.lvd{display:flex;margin:8px 0 0 auto;align-items:center;gap:6px;border:0;background:none;color:var(--mute);font-size:14px;font-weight:600;padding:8px 4px;min-height:40px}
+.lvd[aria-expanded="true"]{color:var(--ink)}
+.lvt{display:flex;flex-wrap:wrap;gap:6px}
 .btn{border:0;border-radius:999px;padding:12px 24px;min-height:48px;font-weight:600;background:var(--nuit);color:var(--inv)}
 .btn.alt{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line2)}
 .btn.sm{min-height:40px;padding:6px 16px;font-size:14px}
@@ -659,7 +662,7 @@ function vHome(){
   const SEC={g:['Géopolitique','menthe'],t:['Tronc commun','beurre']},nb={g:ds.filter(isG).length,t:ds.filter(d=>!isG(d)).length};let lastS='';
   const pl={};for(const p of plans())pl[p.d.id+'/'+p.lv]=p.next;
   let lastG='',pi=0;const PAS=['beurre','rose','pervenche','sauge','peche','menthe'];
-  main.innerHTML=header('Réviser','Chaque fiche va du plus simple au plus exigeant. Touche une station pour lancer une série.')+
+  main.innerHTML=header('Réviser','Chaque fiche va du plus simple au plus exigeant. Touche un niveau pour lancer une série ; « Détail des niveaux » montre les lots et chaque exercice.')+
   `<div class="row" style="margin-bottom:14px;justify-content:space-between"><div class="chips"><button class="chip${filt==='tout'?' on':''}" data-f="tout">Toutes</button>${mats.filter(([k])=>k==='geopo').map(([k,n])=>`<button class="chip${filt===k?' on':''}" data-f="${esc(k)}">${esc(n)}</button>`).join('')}${all.some(d=>!isG(d))?`<button class="chip${filt==='tronc'?' on':''}" data-f="tronc">Tronc commun</button>`:''}${mats.filter(([k])=>k!=='geopo').map(([k,n])=>`<button class="chip${filt===k?' on':''}" data-f="${esc(k)}">${esc(n)}</button>`).join('')}</div>
   <input id="srch" type="search" placeholder="Chercher une fiche" value="${esc(q)}" aria-label="Chercher une fiche" style="width:min(100%,260px)"></div>
   <div class="row" style="margin-bottom:6px"><span class="sub">Trier :</span><div class="chips">${[['theme','Par thème'],['az','A → Z'],['moins','Moins travaillées d\'abord'],['plus','Plus travaillées d\'abord']].map(([k,l])=>`<button class="chip sm${tri===k?' on':''}" data-tri="${k}">${l}</button>`).join('')}</div></div>
@@ -668,6 +671,7 @@ function vHome(){
    <div class="deck-b">${d.verifie===false?`<div class="warn">${d.demo?'Exemple non sourcé, rédigé de mémoire par Claude : à vérifier dans ton cours.':'Contenu non vérifié sur une source.'}</div>`:''}${safeUrl(d.notion)?`<a class="src" href="${esc(safeUrl(d.notion))}" target="_blank" rel="noopener">Ouvrir la fiche Notion</a>`:''}
    <div class="line">${LV.map((l,i)=>{const lu=us.filter(u=>u.lv===i+1),m=mastery(lu);const lock=lu.length&&prev<50;if(lu.length)prev=m;const nx=pl[d.id+'/'+(i+1)];
     return `<button class="stn${lock?' lock':''}" data-d="${esc(d.id)}" data-l="${i+1}" ${lu.length?'':'disabled'} aria-label="Niveau ${i+1} ${l[0]}"><div class="ring" style="--p:${m??0}"><b>${lu.length?i+1:'–'}</b></div><span>${l[0]}</span><small>${lu.length?m+' %':'vide'}</small>${nx?`<small class="${nx<=day()?'due':''}">${nx<=day()?'à faire':'prévu le '+pd(nx).getDate()+'/'+(pd(nx).getMonth()+1)}</small>`:''}</button>`}).join('')}</div>
+   ${us.length?`<button class="lvd" data-lvd="${esc(d.id)}" aria-expanded="${openLv&&openLv.d===d.id?'true':'false'}">${openLv&&openLv.d===d.id?'Masquer le détail ▴':'Détail des niveaux ▾'}</button>`:''}
    ${openLv&&openLv.d===d.id?lvPanel(d,openLv.l):''}<div class="deck-f"><span class="m">${us.length} exercice${us.length>1?'s':''}${tps[d.id]?' · '+fmt(tps[d.id])+' de travail':''}</span>${d.maj?`<span>Maj le ${esc(String(d.maj).slice(0,10).split('-').reverse().join('-'))}</span>`:''}</div></div></article>`}).join('')}${lastG?'</div></section>':'<p class="sub">Aucune fiche ne correspond.</p>'}`+saveNote();
   $('srch').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;vHome();const s=$('srch');s.focus();s.setSelectionRange(p,p)};
 }
@@ -766,8 +770,10 @@ main.addEventListener('click',async e=>{
   if(b&&b.dataset.lot){const[id,l,n]=b.dataset.lot.split('|'),d=deckById(id),lu=d&&units(d).filter(x=>x.lv===+l).slice(+n*10,+n*10+10);if(lu&&lu.length)start(lu,d.titre+' · lot '+(+n+1),d.id,+l);return}
   if(b&&b.dataset.one){const[id,l,i]=b.dataset.one.split('|'),d=deckById(id),u=d&&units(d).filter(x=>x.lv===+l)[+i];if(u)start([u],d.titre);return}
   if(b&&b.dataset.tri){tri=b.dataset.tri;localStorage.setItem('revisions.tri',tri);render();return}
-  const s=e.target.closest('.stn');if(s&&!s.disabled){if(s.classList.contains('lock'))toast('Conseil : maîtrise d\'abord le niveau précédent (50 %)');const o={d:s.dataset.d,l:+s.dataset.l};openLv=openLv&&openLv.d===o.d&&openLv.l===o.l?null:o;render();
-    requestAnimationFrame(()=>{const x=document.querySelector('.lvbox');if(x)x.scrollIntoView({block:'nearest',behavior:'smooth'})})}
+  if(b&&b.dataset.lvd){const id=b.dataset.lvd;if(openLv&&openLv.d===id)openLv=null;else{const us=units(deckById(id));const due_=[1,2,3,4].find(l=>us.some(u=>u.lv===l&&due(u))),f=[1,2,3,4].find(l=>us.some(u=>u.lv===l));openLv={d:id,l:due_||f||1}}render();
+    requestAnimationFrame(()=>{const x=document.querySelector('.lvbox');if(x)x.scrollIntoView({block:'nearest',behavior:'smooth'})});return}
+  if(b&&b.dataset.lvt){const[id,l]=b.dataset.lvt.split('|');openLv={d:id,l:+l};render();return}
+  const s=e.target.closest('.stn');if(s&&!s.disabled){if(s.classList.contains('lock'))toast('Conseil : maîtrise d\'abord le niveau précédent (50 %)');launch(deckById(s.dataset.d),+s.dataset.l,'serie')}
 });
 /* ordre de tirage : jamais faits, puis à revoir (échéance passée), puis les moins bien réussis, puis les plus anciens */
 const prio=u=>{const r=rec(u);return !r?0:due(u)?1+score(u):3+score(u)};
@@ -781,7 +787,7 @@ function lvPanel(d,l){
   const byT={};for(const u of us){const t=u.mode==='ecrit'?'à écrire':TY[u.it.type];byT[t]=(byT[t]||0)+1}
   const pl=((S.prog[d.id]||{}).plan||{})[l],nx=pl&&pl.next?pd(pl.next):null,xpT=us.reduce((a,u)=>a+xpOf(u),0);
   const ic=u=>{const r_=rec(u),q_=score(u);return !r_?'<i class="n">–</i>':q_===1?'<i class="g">✓</i>':q_===.5?'<i class="m">~</i>':'<i class="r">✗</i>'};
-  return `<div class="lvbox"><div class="row" style="justify-content:space-between"><b>Niveau ${l} · ${esc(LV[l-1][0])}</b><button class="btn alt sm" data-lvx>Fermer</button></div>
+  return `<div class="lvbox"><div class="row" style="justify-content:space-between"><div class="lvt chips">${LV.map((x,i)=>units(d).some(u=>u.lv===i+1)?`<button class="chip sm${i+1===l?' on':''}" data-lvt="${esc(d.id)}|${i+1}">Niveau ${i+1} · ${esc(x[0])}</button>`:'').join('')}</div><button class="btn alt sm" data-lvx>Fermer</button></div>
   <div class="kp"><span>${us.length} exercices : ${Object.entries(byT).map(([t,n])=>n+' '+t).join(', ')}</span><span>${seen.length}/${us.length} faits</span><span style="color:var(--ok)">${g} justes du 1er coup</span>${m?`<span>${m} justes au 2e essai</span>`:''}${r?`<span style="color:var(--ko)">${r} ratés</span>`:''}${du?`<span>${du} à revoir</span>`:''}<span>${mastery(us)??0} % · ${xpT} XP au total</span>${nx?`<span>prochaine série : ${JOURS[(nx.getDay()+6)%7]} ${nx.getDate()} ${MC[nx.getMonth()]}</span>`:''}</div>
   <div class="row"><button class="btn sm" data-go="${esc(d.id)}|${l}|serie">Série de ${Math.min(10,us.length)}${seen.length<us.length?' (d\'abord les non faits)':''}</button><button class="btn alt sm" data-go="${esc(d.id)}|${l}|tout">Tout le niveau (${us.length})</button>${r+m?`<button class="btn alt sm" data-go="${esc(d.id)}|${l}|rates">Revoir les erreurs (${r+m})</button>`:''}</div>
   <div class="lots">${[...Array(Math.ceil(us.length/10))].map((_,n)=>{const lu=us.slice(n*10,n*10+10),fa=lu.filter(rec).length,ok=lu.filter(u=>score(u)===1).length,dl=lu.filter(due).length;
