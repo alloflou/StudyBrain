@@ -62,9 +62,12 @@ h3{font-size:18px;margin:24px 0 10px}
 .line{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-top:4px}
 .line{gap:8px}
 .stn{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--soft);border:0;border-radius:var(--r-md);padding:10px 2px 8px;text-align:center;min-height:44px}
-.ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--sunk) 0);transition:transform .15s}
+.ring{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--blue) calc(var(--f)*1%),var(--sunk) 0);transition:transform .15s}
+.ring .r2{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--ok) calc(var(--p)*1%),var(--sunk) 0);box-shadow:0 0 0 2px var(--soft)}
+.ring.full::after{content:'✓';position:absolute;top:-3px;right:-3px;width:20px;height:20px;border-radius:50%;background:var(--blue);color:var(--soft);font-size:12px;font-weight:700;display:grid;place-items:center}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:-4px 0 12px}.lgd i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .stn:active .ring{transform:scale(.94)}
-.ring b{width:42px;height:42px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px}
+.ring b{width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px}
 .stn.lock .ring{opacity:.45}
 .stn span{font-size:13px;font-weight:600;line-height:1.2}
 .stn small{font-size:13px;color:var(--mute)}
@@ -157,6 +160,11 @@ input.hole{width:9em;font-size:18px;min-height:0;border-width:0 0 3px}
 .ans{display:flex;flex-direction:column;gap:8px;min-height:60px;padding:10px;border:2px dashed var(--line2);border-radius:var(--r-md)}
 .ans .opt{display:flex;gap:10px;align-items:center}
 .ans .opt em{font-style:normal;font-weight:700;color:var(--mute)}
+.ord3 .ohd,.ord3 .orow{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,3fr);gap:10px;align-items:center;margin-bottom:8px}
+.ord3 h4,.ordh{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ord3 .odt{font-weight:700;font-size:17px;padding:10px 12px;border-radius:var(--r-md);background:var(--sunk)}
+.ord3 .oslot{min-height:48px;border:2px dashed var(--sunk);border-radius:var(--r-md);display:flex;align-items:center;padding:0 12px;font-size:14px;color:var(--mute)}
+.ord3~.pool .opt.used{display:none}
 .ord2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
 .ord2 h4{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .ord2 .ans,.ord2 .pool{margin-bottom:10px}
@@ -665,12 +673,13 @@ function vHome(){
   main.innerHTML=header('Réviser','Chaque fiche va du plus simple au plus exigeant. Touche un niveau pour lancer une série ; « Détail des niveaux » montre les lots et chaque exercice.')+
   `<div class="row" style="margin-bottom:14px;justify-content:space-between"><div class="chips"><button class="chip${filt==='tout'?' on':''}" data-f="tout">Toutes</button>${mats.filter(([k])=>k==='geopo').map(([k,n])=>`<button class="chip${filt===k?' on':''}" data-f="${esc(k)}">${esc(n)}</button>`).join('')}${all.some(d=>!isG(d))?`<button class="chip${filt==='tronc'?' on':''}" data-f="tronc">Tronc commun</button>`:''}${mats.filter(([k])=>k!=='geopo').map(([k,n])=>`<button class="chip${filt===k?' on':''}" data-f="${esc(k)}">${esc(n)}</button>`).join('')}</div>
   <input id="srch" type="search" placeholder="Chercher une fiche" value="${esc(q)}" aria-label="Chercher une fiche" style="width:min(100%,260px)"></div>
+  <div class="lgd"><span><i style="background:var(--blue)"></i>Anneau extérieur : exercices faits (✓ = niveau terminé)</span><span><i style="background:var(--ok)"></i>Anneau intérieur : taux de réussite</span></div>
   <div class="row" style="margin-bottom:6px"><span class="sub">Trier :</span><div class="chips">${[['theme','Par thème'],['az','A → Z'],['moins','Moins travaillées d\'abord'],['plus','Plus travaillées d\'abord']].map(([k,l])=>`<button class="chip sm${tri===k?' on':''}" data-tri="${k}">${l}</button>`).join('')}</div></div>
   ${ds.map(d=>{const us=units(d),g=grp(d);let prev=100;const pc=PAS[pi++%PAS.length];const sk=isG(d)?'g':'t',key=sk+'|'+g;let head='';if(sk!==lastS){head=`${lastG?'</div></section>':''}<section class="sec"><h2 class="sec-h" style="--pc:var(--${SEC[sk][1]})">${SEC[sk][0]}<small>${nb[sk]} fiche${nb[sk]>1?'s':''}</small></h2>`;lastS=sk;lastG=''}if(key!==lastG){head+=`${lastG?'</div>':''}${g?`<h3>${esc(g)}</h3>`:''}<div class="decks">`;lastG=key}
    return head+`<article class="deck${openLv&&openLv.d===d.id?' lvp':''}" style="--c:${dcol(d)};--pc:var(--${pc})"><div class="deck-h"><h2>${esc(d.titre)}</h2></div>
    <div class="deck-b">${d.verifie===false?`<div class="warn">${d.demo?'Exemple non sourcé, rédigé de mémoire par Claude : à vérifier dans ton cours.':'Contenu non vérifié sur une source.'}</div>`:''}${safeUrl(d.notion)?`<a class="src" href="${esc(safeUrl(d.notion))}" target="_blank" rel="noopener">Ouvrir la fiche Notion</a>`:''}
-   <div class="line">${LV.map((l,i)=>{const lu=us.filter(u=>u.lv===i+1),m=mastery(lu);const lock=lu.length&&prev<50;if(lu.length)prev=m;const nx=pl[d.id+'/'+(i+1)];
-    return `<button class="stn${lock?' lock':''}" data-d="${esc(d.id)}" data-l="${i+1}" ${lu.length?'':'disabled'} aria-label="Niveau ${i+1} ${l[0]}"><div class="ring" style="--p:${m??0}"><b>${lu.length?i+1:'–'}</b></div><span>${l[0]}</span><small>${lu.length?m+' %':'vide'}</small>${nx?`<small class="${nx<=day()?'due':''}">${nx<=day()?'à faire':'prévu le '+pd(nx).getDate()+'/'+(pd(nx).getMonth()+1)}</small>`:''}</button>`}).join('')}</div>
+   <div class="line">${LV.map((l,i)=>{const lu=us.filter(u=>u.lv===i+1),m=mastery(lu),fa=lu.filter(rec).length,fp=lu.length?Math.round(fa/lu.length*100):0;const lock=lu.length&&prev<50;if(lu.length)prev=m;const nx=pl[d.id+'/'+(i+1)];
+    return `<button class="stn${lock?' lock':''}" data-d="${esc(d.id)}" data-l="${i+1}" ${lu.length?'':'disabled'} aria-label="Niveau ${i+1} ${l[0]} : ${fa} exercices faits sur ${lu.length}, ${m??0} % de réussite"><div class="ring${lu.length&&fa===lu.length?' full':''}" style="--f:${fp};--p:${m??0}"><div class="r2"><b>${lu.length?i+1:'–'}</b></div></div><span>${l[0]}</span><small>${lu.length?fa+'/'+lu.length+' faits · '+m+' %':'vide'}</small>${nx?`<small class="${nx<=day()?'due':''}">${nx<=day()?'à faire':'prévu le '+pd(nx).getDate()+'/'+(pd(nx).getMonth()+1)}</small>`:''}</button>`}).join('')}</div>
    ${us.length?`<button class="lvd" data-lvd="${esc(d.id)}" aria-expanded="${openLv&&openLv.d===d.id?'true':'false'}">${openLv&&openLv.d===d.id?'Masquer le détail ▴':'Détail des niveaux ▾'}</button>`:''}
    ${openLv&&openLv.d===d.id?lvPanel(d,openLv.l):''}<div class="deck-f"><span class="m">${us.length} exercice${us.length>1?'s':''}${tps[d.id]?' · '+fmt(tps[d.id])+' de travail':''}</span>${d.maj?`<span>Maj le ${esc(String(d.maj).slice(0,10).split('-').reverse().join('-'))}</span>`:''}</div></div></article>`}).join('')}${lastG?'</div></section>':'<p class="sub">Aucune fiche ne correspond.</p>'}`+saveNote();
   $('srch').oninput=e=>{q=e.target.value;const p=e.target.selectionStart;vHome();const s=$('srch');s.focus();s.setSelectionRange(p,p)};
@@ -847,8 +856,8 @@ function step(){
   else if(it.type==='relier'){const L=shuf(it.paires.map((p,i)=>i)),R=shuf(it.paires.map((p,i)=>i));Q.cur.L=L;Q.cur.R=R;Q.cur.links={};Q.cur.sel=null;h+=`<h3>${rx(it.consigne||'Relie les éléments')}</h3><div class="pairs" id="pairs"></div>`}
   else if(it.type==='ordre'){Q.cur.pool=shuf(it.etapes.map((t,i)=>i));Q.cur.seq=[];
     const sp=splitDates(it.etapes);
-    if(sp){Q.cur.two=true;Q.cur.ev=sp.map(x=>x[0]);Q.cur.dts=sp.map(x=>x[1]);Q.cur.pool2=shuf(it.etapes.map((t,i)=>i));Q.cur.seq2=[];
-      h+=`<h3>${rx(it.consigne||'Remets dans l\'ordre')}</h3><p class="sub" style="margin:-4px 0 10px">Range les événements dans l'ordre, puis les dates qui leur correspondent, ligne à ligne.</p><div class="ord2"><div><h4>Événements</h4><div class="ans" id="seq"></div><div class="pool" id="pool"></div></div><div><h4>Dates</h4><div class="ans" id="seq2"></div><div class="pool" id="pool2"></div></div></div>`}
+    if(sp){Q.cur.two=true;Q.cur.ev=sp.map(x=>x[0]);Q.cur.dts=sp.map(x=>x[1]);Q.cur.seq2=it.etapes.map((t,i)=>i);
+      h+=`<h3>${rx(it.consigne||'Remets dans l\'ordre')}</h3><p class="sub" style="margin:-4px 0 10px">Les dates sont rangées dans l'ordre : place en face de chacune l'événement qui lui correspond.</p><div class="ord3" id="seq"></div><h4 class="ordh">Événements</h4><div class="pool" id="pool"></div>`}
     else h+=`<h3>${rx(it.consigne||'Remets dans l\'ordre')}</h3><div class="ans" id="seq"></div><div class="pool" id="pool"></div>`}
   else if(it.type==='trous'){
     const parts=String(it.texte).split(/\{\{(.+?)\}\}/);Q.cur.holes=parts.filter((p,i)=>i%2).map(p=>p.split('|'));Q.cur.fill=Q.cur.holes.map(()=>null);
@@ -867,9 +876,8 @@ function drawParts(){
     $('pairs').innerHTML=`<div class="col">${c.L.map(i=>`<button class="opt${sl==='L'&&c.sel.i===i?' sel':''}" data-lft="${i}" ${c.links[i]!==undefined?`data-pc style="--pc:${PAL[ks().indexOf(String(i))%8]}"`:''}>${rx(it.paires[i][0])}</button>`).join('')}</div><div class="col">${c.R.map(i=>{const k=pc(i);return `<button class="opt${sl==='R'&&c.sel.i===i?' sel':''}" data-rgt="${i}" ${k!==undefined?`data-pc style="--pc:${PAL[ks().indexOf(k)%8]}"`:''}>${rx(it.paires[i][1])}</button>`}).join('')}</div>`;
   }
   if(it.type==='ordre'&&c.two){
-    const col=(seq,pool,arr,ps,pp,msg)=>{$(ps).innerHTML=seq.length?seq.map((i,n)=>`<button class="opt" data-${ps==='seq'?'s':'s2'}="${n}"><em>${n+1}</em>${rx(arr[i])}</button>`).join(''):`<span class="sub" style="padding:8px">${msg}</span>`;
-      $(pp).innerHTML=pool.map(i=>`<button class="opt${seq.includes(i)?' used':''}" data-${pp==='pool'?'p':'p2'}="${i}">${rx(arr[i])}</button>`).join('')};
-    col(c.seq,c.pool,c.ev,'seq','pool','Touche les événements dans l\'ordre.');col(c.seq2,c.pool2,c.dts,'seq2','pool2','Touche les dates dans le même ordre.');
+    $('seq').innerHTML=`<div class="ohd"><h4>Dates</h4><h4>Événements</h4></div>`+c.dts.map((dt,n)=>`<div class="orow"><span class="odt">${rx(dt)}</span>${c.seq[n]!=null?`<button class="opt" data-s="${n}">${rx(c.ev[c.seq[n]])}</button>`:`<span class="oslot">${n===c.seq.length?'Touche l\'événement de cette date':''}</span>`}</div>`).join('');
+    $('pool').innerHTML=c.pool.map(i=>`<button class="opt${c.seq.includes(i)?' used':''}" data-p="${i}">${rx(c.ev[i])}</button>`).join('');
   }
   else if(it.type==='ordre'){
     $('seq').innerHTML=c.seq.length?c.seq.map((i,n)=>`<button class="opt" data-s="${n}"><em>${n+1}</em>${rx(it.etapes[i])}</button>`).join(''):'<span class="sub" style="padding:8px">Touche les étiquettes dans le bon ordre.</span>';
