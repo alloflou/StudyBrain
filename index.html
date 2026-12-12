@@ -843,17 +843,18 @@ function sigHtml(it){
 }
 
 /* ---------- glossaire : notions des fiches (sync/glossaire), cliquables dans la correction ---------- */
-let gloC=null;
-function gloRe(){
-  const G=S.sync&&S.sync.glossaire;if(!G||!Array.isArray(G.e))return null;if(gloC&&gloC.G===G)return gloC;
-  const map=new Map(),cs=new Set();
-  G.e.forEach((e,i)=>(e.k||[]).forEach(k=>{const n=czk(k).replace(/\s+/g,' ').trim();if(n.length<3)return;if(!/\p{Ll}/u.test(k))cs.add(n);if(!map.has(n))map.set(n,[]);map.get(n).push(i)}));
+let gloC={};
+/* une notion n'est cliquable que dans les paquets de sa matière (préfixe de l'id du paquet : geopo, dadmin, fp, pp…) */
+function gloRe(mat){
+  const G=S.sync&&S.sync.glossaire;if(!G||!Array.isArray(G.e))return null;const c0=gloC[mat];if(c0&&c0.G===G)return c0;
+  const map=new Map(),cs=new Set(),F=G.fiches||{};
+  G.e.forEach((e,i)=>((F[e.p]||{}).m||'geopo')===mat&&(e.k||[]).forEach(k=>{const n=czk(k).replace(/\s+/g,' ').trim();if(n.length<3)return;if(!/\p{Ll}/u.test(k))cs.add(n);if(!map.has(n))map.set(n,[]);map.get(n).push(i)}));
   const keys=[...map.keys()].sort((a,b)=>b.length-a.length);if(!keys.length)return null;
   const pat=keys.map(k=>k.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&').replace(/'/g,"['’]").replace(/ /g,'\\s+')+'s?').join('|');
-  return gloC={G,map,cs,re:new RegExp('(^|[^\\p{L}\\p{N}])('+pat+')(?![\\p{L}\\p{N}])','giu')};
+  return gloC[mat]={G,map,cs,re:new RegExp('(^|[^\\p{L}\\p{N}])('+pat+')(?![\\p{L}\\p{N}])','giu')};
 }
 function gloMark(root,did){
-  const g=root&&/^geopo-/.test(did||'')&&gloRe();if(!g)return;
+  const g=root&&did&&gloRe(String(did).split('-')[0]);if(!g)return;
   const used=new Set(),nodes=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('button,a,input,.gl')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
   while(w.nextNode())nodes.push(w.currentNode);
   for(const n of nodes){
