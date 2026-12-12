@@ -234,6 +234,13 @@ input.hole{width:9em;font-size:18px;min-height:0;border-width:0 0 3px}
 .curve{width:100%;height:auto;display:block;margin:6px 0 4px}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-bottom:8px}
 .lg span{display:flex;align-items:center;gap:6px}.lg i{width:14px;height:4px;border-radius:2px;background:var(--c)}
+.gl{all:unset;cursor:pointer;border-bottom:2px dotted var(--code-notion);color:inherit}
+.gl:hover{background:color-mix(in srgb,var(--code-notion) 14%,transparent)}
+.gl:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+#glp{position:fixed;z-index:80;max-height:60vh;overflow:auto;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shp);padding:12px 16px 10px;font-size:15px;line-height:1.5}
+#glp .x{float:right;margin:-4px -8px 0 8px;width:32px;height:32px;border:0;border-radius:50%;background:var(--sunk);color:var(--ink);font-size:18px;cursor:pointer}
+#glp .ge b{color:var(--code-notion)}#glp .ge p{margin:4px 0}#glp .ge+.ge{border-top:1px dashed var(--line);margin-top:10px;padding-top:10px}
+#glp .kn{color:var(--red)}#glp .sub{font-size:13px;color:var(--mute)}
 .sig{margin-top:18px;font-size:13px;line-height:1.5;color:var(--mute);border-top:1px dashed var(--line);padding-top:10px}.sig .kn{color:var(--red)}
 .cd{font-weight:600}.cd-d{color:var(--code-date)}.cd-a{color:var(--code-acteur)}.cd-j{color:var(--code-juridique)}.cd-n{color:var(--code-notion)}.opt .cd{color:inherit;font-weight:inherit}
 .deck .lvbox .exl,.deck .lots{background:var(--soft)}
@@ -835,6 +842,53 @@ function sigHtml(it){
   return `<div class="sig"><b>Sigles</b> ${seen.map(k=>`<span${G[k].fiche?'':' class="kn"'}><b>${esc(k)}</b> : ${esc(G[k].def)}</span>`).join(' · ')}${red?'<br><span class="kn">En rouge : sens donné de mémoire par Claude, pas tiré de ta fiche.</span>':''}</div>`;
 }
 
+/* ---------- glossaire : notions des fiches (sync/glossaire), cliquables dans la correction ---------- */
+let gloC=null;
+function gloRe(){
+  const G=S.sync&&S.sync.glossaire;if(!G||!Array.isArray(G.e))return null;if(gloC&&gloC.G===G)return gloC;
+  const map=new Map(),cs=new Set();
+  G.e.forEach((e,i)=>(e.k||[]).forEach(k=>{const n=czk(k).replace(/\s+/g,' ').trim();if(n.length<3)return;if(!/\p{Ll}/u.test(k))cs.add(n);if(!map.has(n))map.set(n,[]);map.get(n).push(i)}));
+  const keys=[...map.keys()].sort((a,b)=>b.length-a.length);if(!keys.length)return null;
+  const pat=keys.map(k=>k.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&').replace(/'/g,"['’]").replace(/ /g,'\\s+')+'s?').join('|');
+  return gloC={G,map,cs,re:new RegExp('(^|[^\\p{L}\\p{N}])('+pat+')(?![\\p{L}\\p{N}])','giu')};
+}
+function gloMark(root,did){
+  const g=root&&/^geopo-/.test(did||'')&&gloRe();if(!g)return;
+  const used=new Set(),nodes=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentNode.closest('button,a,input,.gl')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  while(w.nextNode())nodes.push(w.currentNode);
+  for(const n of nodes){
+    const t=n.nodeValue;let m,last=0,frag=null;g.re.lastIndex=0;
+    while((m=g.re.exec(t))){
+      const s=m[2];let k=czk(s).replace(/\s+/g,' ');if(!g.map.has(k)&&k.endsWith('s'))k=k.slice(0,-1);
+      const ids=g.map.get(k);if(!ids||g.cs.has(k)&&/\p{Ll}/u.test(s))continue;
+      const key=ids.join(',');if(used.has(key))continue;used.add(key);
+      frag=frag||document.createDocumentFragment();const st=m.index+m[1].length;frag.append(t.slice(last,st));
+      const b=document.createElement('button');b.type='button';b.className='gl';b.dataset.g=key;b.textContent=s;b.setAttribute('aria-label',s+' : voir la définition');frag.append(b);last=st+s.length;
+    }
+    if(frag){frag.append(t.slice(last));n.replaceWith(frag)}
+  }
+}
+function gloHide(){const p=$('glp');if(p)p.hidden=true}
+function gloShow(b){
+  const G=S.sync&&S.sync.glossaire;if(!G)return;
+  const d=Q&&Q.cur&&deckById(Q.cur.u.d),cp=d&&(/([0-9a-f]{32})/.exec((d.notion||'').replace(/-/g,''))||[])[1];
+  const ids=b.dataset.g.split(',').map(Number).filter(i=>G.e[i]).sort((x,y)=>(G.e[y].p===cp)-(G.e[x].p===cp));
+  const red=s=>esc(s).replace(/⟦ROUGE:?\s*([^⟧]*)⟧/g,'<span class="kn">$1</span>');
+  let p=$('glp');if(!p){p=document.createElement('div');p.id='glp';p.setAttribute('role','dialog');p.setAttribute('aria-label','Définition');document.body.append(p)}
+  p.innerHTML=`<button class="x" type="button" aria-label="Fermer">×</button>`+ids.map(i=>{const e=G.e[i],f=(G.fiches||{})[e.p]||{},u=safeUrl(f.u);
+    return `<div class="ge"><b>${esc(e.t)}</b><p>${red(e.d)}</p><p class="sub">Fiche ${esc(f.t||'')}${u?` · <a href="${esc(u)}" target="_blank" rel="noopener">ouvrir la fiche</a>`:''}</p></div>`}).join('')
+    +(ids.some(i=>/⟦ROUGE/.test(G.e[i].d))?'<p class="sub kn">En rouge : passage signalé comme non sourcé dans ta fiche.</p>':'');
+  p.hidden=false;const r=b.getBoundingClientRect(),W=Math.min(440,innerWidth-24);p.style.width=W+'px';
+  p.style.left=Math.max(12,Math.min(r.left,innerWidth-W-12))+'px';p.style.top='0px';
+  const h=p.offsetHeight;p.style.top=(r.top-h-8>=12?r.top-h-8:Math.max(12,Math.min(r.bottom+8,innerHeight-h-12)))+'px';
+  p.querySelector('.x').focus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('.gl');if(b){e.preventDefault();e.stopPropagation();gloShow(b);return}
+  const p=$('glp');if(p&&!p.hidden&&(!p.contains(e.target)||e.target.closest('.x')))gloHide()
+},true);
+document.addEventListener('keydown',e=>{const p=$('glp');if(e.key==='Escape'&&p&&!p.hidden){gloHide();e.stopPropagation()}},true);
+
 /* ---------- session ---------- */
 let Q=null;
 function start(list,title,deck,lv,keep){
@@ -897,10 +951,11 @@ function ready(){
   return c.fill.every(v=>v!=null);
 }
 function foot(res){
+  gloHide();
   const f=$('sf');f.className='foot'+(res?(res.ok?' good':' bad'):'');
   if(!res){f.innerHTML=`<div class="foot-in"><button class="btn alt" id="skip">Je ne sais pas</button><button class="btn" id="chk" ${ready()?'':'disabled'}>Vérifier</button></div>`;$('chk').onclick=()=>check();$('skip').onclick=()=>check(true);return}
   f.innerHTML=`<div class="foot-in"><div class="fb"><b style="color:var(--${res.ok?'ok':'ko'})">${res.ok?'Exact !':'Pas tout à fait'}</b>${res.html}</div><button class="btn ${res.ok?'ok':'ko'}" id="nxt">Continuer</button></div>`;
-  $('nxt').onclick=()=>{tick_(Q.cur.u.d,60);Q.i++;step()};$('nxt').focus();
+  $('nxt').onclick=()=>{tick_(Q.cur.u.d,60);Q.i++;step()};$('nxt').focus();gloMark(f.querySelector('.fb'),Q.cur.u.d);
 }
 $('sb').addEventListener('click',e=>{
   if(!Q||Q.cur.checked)return;const c=Q.cur,b=e.target.closest('button');if(!b)return;
